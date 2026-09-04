@@ -1,4 +1,8 @@
-# TorNode
+<p align="center">
+  <img src="assets/hermeias-patch.png" alt="HERMEiAS — Purple Onion, Signal & Network Operations" width="260">
+</p>
+
+<h1 align="center">TorNode</h1>
 
 A one-click desktop app for self-hosting a Tor relay, bridge, or exit node.
 
