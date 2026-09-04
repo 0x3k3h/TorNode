@@ -1,0 +1,46 @@
+{
+  "name": "tornode",
+  "productName": "TorNode",
+  "version": "0.1.0",
+  "description": "One-click self-hosted Tor relay/bridge manager",
+  "main": "src/main.js",
+  "author": "HERMEiAS",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "extract-zip": "^2.0.1",
+    "tar": "^6.2.0"
+  },
+  "build": {
+    "appId": "org.hermeias.tornode",
+    "productName": "TorNode",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "0x3k3h",
+      "repo": "OniNode"
+    }
+  },
+  "allowScripts": {
+    "electron@31.7.7": true
+  }
+}

@@ -1,0 +1,329 @@
+const app = document.getElementById('app');
+const statusPill = document.getElementById('statusPill');
+
+const state = {
+  step: 'loading', // loading | fetchBinary | wizard | review | dashboard
+  nodeType: null,
+  nickname: '',
+  orPort: 9001,
+  contactEmail: '',
+  bandwidthRateKB: 1024,
+  bandwidthBurstKB: 2048,
+  exitPolicy: '',
+  exitConfirmed: false,
+  platform: null,
+  torAvailable: false,
+  running: false,
+  fetchProgress: 0,
+  logLines: [],
+};
+
+function setPill(text, cls) {
+  statusPill.textContent = text;
+  statusPill.className = 'pill ' + (cls || '');
+}
+
+function render() {
+  if (state.step === 'loading') return renderLoading();
+  if (state.step === 'fetchBinary') return renderFetchBinary();
+  if (state.step === 'wizard') return renderWizard();
+  if (state.step === 'review') return renderReview();
+  if (state.step === 'dashboard') return renderDashboard();
+}
+
+function renderLoading() {
+  app.innerHTML = `<div class="card">Checking for a local Tor installation…</div>`;
+}
+
+function renderFetchBinary() {
+  const isWin = state.platform === 'win32';
+  app.innerHTML = `
+    <h1>Tor isn't installed yet</h1>
+    <p class="lead">TorNode needs the Tor daemon to run a relay. ${
+      isWin
+        ? 'Click below to download the official Tor Expert Bundle directly from the Tor Project over HTTPS.'
+        : `On ${state.platform}, install Tor via your package manager, then relaunch TorNode:`
+    }</p>
+    ${
+      isWin
+        ? `<div class="card">
+            <p style="font-size:12px;color:#8fd6a2;margin-top:0;">Already have Tor or Tor Browser installed somewhere
+            we didn't find automatically (a custom folder, a portable copy, etc.)? Point us straight at it instead.</p>
+            <div class="actions" style="justify-content:flex-start;">
+              <button id="locateBtn">Locate tor.exe manually</button>
+            </div>
+            <div style="border-top:1px solid var(--border);margin:16px 0;"></div>
+            <p style="font-size:12px;color:#8fd6a2;">Or let TorNode download the official Tor Expert Bundle directly
+            from the Tor Project over HTTPS:</p>
+            <button class="primary" id="fetchBtn">Download &amp; install Tor</button>
+            <div class="progress"><div id="progressBar"></div></div>
+          </div>`
+        : `<div class="card log" style="height:auto;">${
+            state.platform === 'darwin'
+              ? 'brew install tor'
+              : 'sudo apt install tor obfs4proxy   # Debian/Ubuntu\nsudo dnf install tor          # Fedora'
+          }</div><div class="actions"><button id="locateBtn">Locate tor manually</button><button class="primary" id="recheckBtn">I installed it — recheck</button></div>`
+    }
+  `;
+  document.getElementById('locateBtn').onclick = async () => {
+    const res = await window.torAPI.locateManually();
+    if (res.error) return alert(res.error);
+    if (!res.path) return; // cancelled
+    state.torAvailable = true;
+    state.step = 'wizard';
+    render();
+  };
+  if (isWin) {
+    document.getElementById('fetchBtn').onclick = async () => {
+      document.getElementById('fetchBtn').disabled = true;
+      try {
+        await window.torAPI.fetchWindowsBinary();
+        state.torAvailable = true;
+        state.step = 'wizard';
+        render();
+      } catch (e) {
+        alert('Download failed: ' + e.message);
+        document.getElementById('fetchBtn').disabled = false;
+      }
+    };
+  } else {
+    document.getElementById('recheckBtn').onclick = async () => {
+      const res = await window.torAPI.checkAvailable();
+      if (res.available) {
+        state.torAvailable = true;
+        state.step = 'wizard';
+        render();
+      } else {
+        alert('Still not found. Make sure `tor` is on your PATH.');
+      }
+    };
+  }
+}
+
+const NODE_TYPES = [
+  {
+    id: 'bridge',
+    title: 'Bridge',
+    desc: 'Helps users in censored regions reach Tor. Not listed in the public relay directory. Lowest abuse/legal exposure — recommended default.',
+  },
+  {
+    id: 'middle',
+    title: 'Middle / Guard relay',
+    desc: 'Adds capacity to the Tor network. Publicly listed, but never sends traffic to the open internet, so it carries very low abuse-complaint risk.',
+  },
+  {
+    id: 'exit',
+    title: 'Exit relay',
+    desc: 'Sends traffic to its final internet destination. Provides the most value to the network, but you may receive abuse complaints or legal inquiries tied to your IP.',
+    warn: 'Requires extra confirmation — understand the risks before choosing this.',
+  },
+];
+
+function renderWizard() {
+  app.innerHTML = `
+    <h1>Choose your node type</h1>
+    <p class="lead">You can change this later by re-running setup. All three help the Tor network; they differ in operator exposure.</p>
+    <div class="options">
+      ${NODE_TYPES.map(
+        (t) => `
+        <div class="option ${state.nodeType === t.id ? 'selected' : ''}" data-id="${t.id}">
+          <h3>${t.title}</h3>
+          <p>${t.desc}</p>
+          ${t.warn ? `<span class="warn-tag">⚠ ${t.warn}</span>` : ''}
+        </div>`
+      ).join('')}
+    </div>
+
+    <div class="card" id="detailsCard" style="display:${state.nodeType ? 'block' : 'none'}">
+      <label>Nickname (public, alphanumeric)</label>
+      <input type="text" id="nickname" value="${state.nickname}" placeholder="MyRelay01" />
+
+      <div class="row">
+        <div>
+          <label>OR Port</label>
+          <input type="number" id="orPort" value="${state.orPort}" />
+        </div>
+        <div>
+          <label>Contact email (optional, shown to Tor directory ops)</label>
+          <input type="text" id="contactEmail" value="${state.contactEmail}" placeholder="you@example.com" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Bandwidth rate (KB/s sustained)</label>
+          <input type="number" id="rateKB" value="${state.bandwidthRateKB}" />
+        </div>
+        <div>
+          <label>Bandwidth burst (KB/s)</label>
+          <input type="number" id="burstKB" value="${state.bandwidthBurstKB}" />
+        </div>
+      </div>
+
+      ${
+        state.nodeType === 'exit'
+          ? `<label>Exit policy (one rule per line — leave blank for a conservative default: HTTP/HTTPS only)</label>
+             <textarea id="exitPolicy" placeholder="accept *:80\naccept *:443\nreject *:*">${state.exitPolicy}</textarea>
+             <div class="notice legal">
+               Exit relays route other people's traffic onto the open internet under your IP address.
+               You may receive DMCA notices, abuse reports, or law-enforcement inquiries — none of which
+               typically implicate you personally, but you should be prepared to respond to them, and check
+               your local laws before proceeding. The Tor Project's exit-relay legal FAQ is worth reading first.
+             </div>
+             <label style="margin-top:10px;"><input type="checkbox" id="exitConfirm" ${
+               state.exitConfirmed ? 'checked' : ''
+             } style="width:auto;display:inline-block;vertical-align:middle;margin-right:6px;" />I understand the risks of running an exit relay and want to proceed.</label>`
+          : ''
+      }
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="nextBtn" ${state.nodeType ? '' : 'disabled'}>Review &amp; generate config</button>
+    </div>
+  `;
+
+  document.querySelectorAll('.option').forEach((el) => {
+    el.onclick = () => {
+      state.nodeType = el.dataset.id;
+      render();
+    };
+  });
+
+  if (state.nodeType) {
+    document.getElementById('nickname').oninput = (e) => (state.nickname = e.target.value);
+    document.getElementById('orPort').oninput = (e) => (state.orPort = Number(e.target.value));
+    document.getElementById('contactEmail').oninput = (e) => (state.contactEmail = e.target.value);
+    document.getElementById('rateKB').oninput = (e) => (state.bandwidthRateKB = Number(e.target.value));
+    document.getElementById('burstKB').oninput = (e) => (state.bandwidthBurstKB = Number(e.target.value));
+    if (state.nodeType === 'exit') {
+      document.getElementById('exitPolicy').oninput = (e) => (state.exitPolicy = e.target.value);
+      document.getElementById('exitConfirm').onchange = (e) => (state.exitConfirmed = e.target.checked);
+    }
+    document.getElementById('nextBtn').onclick = () => {
+      if (!state.nickname.trim()) return alert('Please choose a nickname.');
+      if (state.nodeType === 'exit' && !state.exitConfirmed) {
+        return alert('Please confirm you understand the exit-relay risks before continuing.');
+      }
+      state.step = 'review';
+      render();
+    };
+  }
+}
+
+function renderReview() {
+  app.innerHTML = `
+    <h1>Review</h1>
+    <div class="card">
+      <div class="kv">
+        <div class="k">Node type</div><div>${state.nodeType}</div>
+        <div class="k">Nickname</div><div>${state.nickname}</div>
+        <div class="k">OR Port</div><div>${state.orPort}</div>
+        <div class="k">Contact</div><div>${state.contactEmail || '(none)'}</div>
+        <div class="k">Bandwidth</div><div>${state.bandwidthRateKB} KB/s sustained / ${state.bandwidthBurstKB} KB/s burst</div>
+        ${state.nodeType === 'exit' ? `<div class="k">Exit policy</div><div>${(state.exitPolicy || 'accept 80/443 only').replace(/\n/g, ', ')}</div>` : ''}
+      </div>
+    </div>
+    <div class="actions">
+      <button id="backBtn">Back</button>
+      <button class="primary" id="launchBtn">Generate config &amp; start relay</button>
+    </div>
+  `;
+  document.getElementById('backBtn').onclick = () => {
+    state.step = 'wizard';
+    render();
+  };
+  document.getElementById('launchBtn').onclick = async () => {
+    await window.torAPI.generateConfig({
+      nodeType: state.nodeType,
+      nickname: state.nickname,
+      orPort: state.orPort,
+      contactEmail: state.contactEmail,
+      bandwidthRateKB: state.bandwidthRateKB,
+      bandwidthBurstKB: state.bandwidthBurstKB,
+      exitPolicy: state.exitPolicy,
+    });
+    await window.torAPI.start();
+    state.running = true;
+    state.step = 'dashboard';
+    render();
+  };
+}
+
+function renderDashboard() {
+  app.innerHTML = `
+    <h1>Relay ${state.running ? 'running' : 'stopped'}</h1>
+    <p class="lead">Nickname <b>${state.nickname}</b> — ${state.nodeType} — port ${state.orPort}</p>
+    <div class="card">
+      <div class="actions" style="justify-content:flex-start;">
+        <button class="${state.running ? 'danger' : 'primary'}" id="toggleBtn">${state.running ? 'Stop relay' : 'Start relay'}</button>
+        <button id="reconfigBtn">Change configuration</button>
+      </div>
+      <label style="margin-top:16px;">Log output</label>
+      <div class="log" id="logBox">${state.logLines.join('')}</div>
+    </div>
+  `;
+  const logBox = document.getElementById('logBox');
+  logBox.scrollTop = logBox.scrollHeight;
+
+  document.getElementById('toggleBtn').onclick = async () => {
+    if (state.running) {
+      await window.torAPI.stop();
+      state.running = false;
+    } else {
+      await window.torAPI.start();
+      state.running = true;
+    }
+    render();
+  };
+  document.getElementById('reconfigBtn').onclick = async () => {
+    if (state.running) {
+      await window.torAPI.stop();
+      state.running = false;
+    }
+    state.step = 'wizard';
+    render();
+  };
+}
+
+window.torAPI.onLog((line) => {
+  state.logLines.push(line);
+  if (state.logLines.length > 500) state.logLines.shift();
+  if (state.step === 'dashboard') {
+    const logBox = document.getElementById('logBox');
+    if (logBox) {
+      logBox.textContent += line;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+  }
+});
+
+window.torAPI.onFetchProgress((p) => {
+  state.fetchProgress = p;
+  const bar = document.getElementById('progressBar');
+  if (bar) bar.style.width = Math.round(p * 100) + '%';
+});
+
+async function init() {
+  const { platform } = await window.torAPI.platform();
+  state.platform = platform;
+  const res = await window.torAPI.checkAvailable();
+  state.torAvailable = res.available;
+
+  const statusRes = await window.torAPI.status();
+  state.running = statusRes.running;
+
+  if (!state.torAvailable) {
+    state.step = 'fetchBinary';
+  } else {
+    state.step = state.running ? 'dashboard' : 'wizard';
+  }
+  render();
+
+  setInterval(async () => {
+    const s = await window.torAPI.status();
+    state.running = s.running;
+    setPill(s.running ? 'relay running' : 'relay stopped', s.running ? 'running' : 'stopped');
+  }, 2000);
+}
+
+init();
