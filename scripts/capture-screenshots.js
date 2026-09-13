@@ -49,6 +49,7 @@ const STATES = [
       ];
       setPill('relay running', 'running');
       renderDashboard();
+      refreshTraffic();
     `,
   },
 ];

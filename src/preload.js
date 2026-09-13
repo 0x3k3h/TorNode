@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('torAPI', {
   status: () => ipcRenderer.invoke('tor:status'),
   platform: () => ipcRenderer.invoke('tor:platform'),
   locateManually: () => ipcRenderer.invoke('tor:locateManually'),
+  trafficStats: () => ipcRenderer.invoke('tor:trafficStats'),
   onLog: (cb) => ipcRenderer.on('tor:log', (_e, line) => cb(line)),
 });

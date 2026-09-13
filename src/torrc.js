@@ -19,6 +19,11 @@ function buildTorrc(opts, dataDir, logPath) {
   lines.push(`Log notice file ${logPath.replace(/\\/g, '/')}`);
   lines.push(`RunAsDaemon 0`);
   lines.push(`ORPort ${orPort}`);
+  // Local-only control port so the app can read traffic/read+written for the
+  // "data contributed" stat. Cookie auth (no fixed password to leak) and Tor
+  // writes the cookie file into DataDirectory as control_auth_cookie.
+  lines.push(`ControlPort 9151`);
+  lines.push(`CookieAuthentication 1`);
   lines.push(`Nickname ${nickname}`);
   if (contactEmail) lines.push(`ContactInfo ${contactEmail}`);
   lines.push(`BandwidthRate ${bandwidthRateKB} KBytes`);

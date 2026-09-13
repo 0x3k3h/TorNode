@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const torBinary = require('./torBinary');
 const torProcess = require('./torProcess');
+const torControl = require('./torControl');
+const statsStore = require('./statsStore');
 const { buildTorrc } = require('./torrc');
 
 let mainWindow;
@@ -84,6 +86,27 @@ ipcMain.handle('tor:status', async () => {
 
 ipcMain.handle('tor:platform', async () => {
   return { platform: process.platform };
+});
+
+ipcMain.handle('tor:trafficStats', async () => {
+  const persisted = statsStore.load(torBinary.STATS_PATH);
+  if (!torProcess.isRunning()) {
+    return { live: false, lifetimeRead: persisted.lifetimeRead, lifetimeWritten: persisted.lifetimeWritten };
+  }
+  try {
+    const { read, written } = await torControl.queryTraffic(torBinary.DATA_DIRECTORY);
+    const updated = statsStore.accumulate(torBinary.STATS_PATH, read, written);
+    return {
+      live: true,
+      sessionRead: read,
+      sessionWritten: written,
+      lifetimeRead: updated.lifetimeRead,
+      lifetimeWritten: updated.lifetimeWritten,
+    };
+  } catch (e) {
+    // Control port isn't up yet right after start, or briefly during restart — not an error state.
+    return { live: false, lifetimeRead: persisted.lifetimeRead, lifetimeWritten: persisted.lifetimeWritten };
+  }
 });
 
 ipcMain.handle('tor:locateManually', async () => {

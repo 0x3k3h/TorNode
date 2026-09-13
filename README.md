@@ -30,6 +30,10 @@ A one-click desktop app for self-hosting a Tor relay, bridge, or exit node.
    exit policy) into the app's own data directory — it never touches any
    existing Tor install's config.
 4. Starts/stops the `tor` process and streams its log live in the app.
+5. Tracks how much data you've contributed: it reads cumulative traffic
+   from Tor's local ControlPort (cookie-authenticated, loopback-only) and
+   persists a lifetime total across relay/app restarts — shown on the
+   dashboard as "Data contributed."
 
 ## Running it
 

@@ -329,7 +329,7 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   margin-top: 18px;
 }
@@ -351,6 +351,12 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-top: 2px;
+}
+.stat .s {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 .progress {

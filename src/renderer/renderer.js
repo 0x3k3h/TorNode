@@ -16,11 +16,19 @@ const state = {
   running: false,
   fetchProgress: 0,
   logLines: [],
+  traffic: null, // { live, sessionRead, sessionWritten, lifetimeRead, lifetimeWritten }
 };
 
 function setPill(text, cls) {
   statusPill.textContent = text;
   statusPill.className = 'pill ' + (cls || '');
+}
+
+function formatBytes(n) {
+  if (!n) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
+  return (n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
 }
 
 const STEPS = ['fetchBinary', 'wizard', 'review', 'dashboard'];
@@ -273,6 +281,27 @@ function renderReview() {
   };
 }
 
+function contribStatInner() {
+  const t = state.traffic;
+  if (!t) return `<div class="n">—</div><div class="l">Data contributed</div>`;
+  const total = (t.lifetimeRead || 0) + (t.lifetimeWritten || 0);
+  const sessionLine =
+    t.live && (t.sessionRead || t.sessionWritten)
+      ? `<div class="s">this session: ${formatBytes((t.sessionRead || 0) + (t.sessionWritten || 0))}</div>`
+      : '';
+  return `<div class="n">${formatBytes(total)}</div><div class="l">Data contributed</div>${sessionLine}`;
+}
+
+async function refreshTraffic() {
+  try {
+    state.traffic = await window.torAPI.trafficStats();
+  } catch {
+    return;
+  }
+  const el = document.getElementById('contribStat');
+  if (el) el.innerHTML = contribStatInner();
+}
+
 function renderDashboard() {
   app.innerHTML = `
     ${stepper('dashboard')}
@@ -284,6 +313,7 @@ function renderDashboard() {
       <div class="stat"><div class="n">${state.nodeType}</div><div class="l">Node type</div></div>
       <div class="stat"><div class="n">${state.orPort}</div><div class="l">OR Port</div></div>
       <div class="stat"><div class="n">${state.bandwidthRateKB}</div><div class="l">KB/s cap</div></div>
+      <div class="stat" id="contribStat">${contribStatInner()}</div>
     </div>
 
     <div class="card">
@@ -352,10 +382,13 @@ async function init() {
   }
   render();
 
+  if (state.step === 'dashboard') refreshTraffic();
+
   setInterval(async () => {
     const s = await window.torAPI.status();
     state.running = s.running;
     setPill(s.running ? 'relay running' : 'relay stopped', s.running ? 'running' : 'stopped');
+    if (state.step === 'dashboard') refreshTraffic();
   }, 2000);
 }
 

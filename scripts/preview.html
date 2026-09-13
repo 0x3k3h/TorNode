@@ -33,6 +33,13 @@
       platform: async () => ({ platform: 'win32' }),
       onLog: () => {},
       locateManually: async () => ({ path: null }),
+      trafficStats: async () => ({
+        live: true,
+        sessionRead: 812 * 1024 * 1024,
+        sessionWritten: 640 * 1024 * 1024,
+        lifetimeRead: 41.2 * 1024 * 1024 * 1024,
+        lifetimeWritten: 33.8 * 1024 * 1024 * 1024,
+      }),
     };
   </script>
   <script src="../src/renderer/renderer.js"></script>

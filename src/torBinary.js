@@ -11,6 +11,7 @@ const BIN_DIR = path.join(DATA_DIR, 'bin');
 const DATA_DIRECTORY = path.join(DATA_DIR, 'data');
 const TORRC_PATH = path.join(DATA_DIR, 'torrc');
 const LOG_PATH = path.join(DATA_DIR, 'notices.log');
+const STATS_PATH = path.join(DATA_DIR, 'stats.json');
 
 function ensureDirs() {
   for (const d of [DATA_DIR, BIN_DIR, DATA_DIRECTORY]) {
@@ -151,6 +152,7 @@ module.exports = {
   DATA_DIRECTORY,
   TORRC_PATH,
   LOG_PATH,
+  STATS_PATH,
   ensureDirs,
   systemTorPath,
   isTorAvailable,
