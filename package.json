@@ -1,7 +1,7 @@
 {
   "name": "tornode",
   "productName": "TorNode",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-click self-hosted Tor relay/bridge manager",
   "main": "src/main.js",
   "author": "HERMEiAS",
