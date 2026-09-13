@@ -37,7 +37,7 @@
     "publish": {
       "provider": "github",
       "owner": "0x3k3h",
-      "repo": "OniNode"
+      "repo": "TorNode"
     }
   },
   "allowScripts": {
