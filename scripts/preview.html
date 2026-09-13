@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Static harness for scripts/capture-screenshots.js — stubs window.torAPI so the
+     real renderer.js can be driven headlessly to capture README screenshots.
+     Not part of the packaged app (lives outside src/). -->
+<html>
+<head>
+<meta charset="utf-8" />
+<title>TorNode preview</title>
+<link rel="stylesheet" href="../src/renderer/style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2C9 5 7 8 7 12a5 5 0 0 0 10 0c0-4-2-7-5-10Z" stroke="#fff" stroke-width="1.4"/>
+        <path d="M12 6v14" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      TorNode <span class="dim">/ self-host a Tor relay</span>
+    </div>
+    <div id="statusPill" class="pill">checking</div>
+  </header>
+  <main id="app"></main>
+
+  <script>
+    window.torAPI = {
+      checkAvailable: async () => ({ available: true, version: 'Tor 0.4.8.13', path: 'C:/Tor/tor.exe' }),
+      fetchWindowsBinary: async () => ({ path: 'C:/Tor/tor.exe' }),
+      onFetchProgress: () => {},
+      generateConfig: async () => ({ torrcPath: 'torrc' }),
+      start: async () => ({ started: true }),
+      stop: async () => ({ stopped: true }),
+      status: async () => ({ running: true }),
+      platform: async () => ({ platform: 'win32' }),
+      onLog: () => {},
+      locateManually: async () => ({ path: null }),
+    };
+  </script>
+  <script src="../src/renderer/renderer.js"></script>
+</body>
+</html>

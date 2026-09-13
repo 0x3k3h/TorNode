@@ -6,6 +6,16 @@
 
 A one-click desktop app for self-hosting a Tor relay, bridge, or exit node.
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/01-node-type.png" width="720" alt="Node type selection screen">
+  <br><br>
+  <img src="assets/screenshots/02-review.png" width="720" alt="Config review screen">
+  <br><br>
+  <img src="assets/screenshots/03-dashboard.png" width="720" alt="Running relay dashboard with live log">
+</p>
+
 ## What it does
 
 1. Detects a local Tor install; on Windows, offers to download the official
@@ -36,6 +46,12 @@ npm run dist
 
 Produces an NSIS installer (Windows), DMG (macOS), or AppImage (Linux) via
 electron-builder.
+
+To regenerate the README screenshots after a UI change:
+
+```bash
+npx electron scripts/capture-screenshots.js
+```
 
 ## Notes on operator risk
 
