@@ -23,6 +23,22 @@ function setPill(text, cls) {
   statusPill.className = 'pill ' + (cls || '');
 }
 
+const STEPS = ['fetchBinary', 'wizard', 'review', 'dashboard'];
+const STEP_LABELS = { fetchBinary: 'Setup', wizard: 'Node type', review: 'Review', dashboard: 'Live' };
+
+function stepper(current) {
+  const relevant = state.torAvailable ? STEPS.slice(1) : STEPS;
+  return `<div class="stepper">${relevant
+    .map((s, i) => {
+      const idx = relevant.indexOf(current);
+      const cls = s === current ? 'active' : i < idx ? 'done' : '';
+      return `<div class="step ${cls}"><span class="dot">${i < idx ? '✓' : i + 1}</span>${STEP_LABELS[s]}</div>${
+        i < relevant.length - 1 ? '<div class="step-line"></div>' : ''
+      }`;
+    })
+    .join('')}</div>`;
+}
+
 function render() {
   if (state.step === 'loading') return renderLoading();
   if (state.step === 'fetchBinary') return renderFetchBinary();
@@ -32,12 +48,14 @@ function render() {
 }
 
 function renderLoading() {
-  app.innerHTML = `<div class="card">Checking for a local Tor installation…</div>`;
+  app.innerHTML = `<p class="eyebrow">TorNode</p><div class="card">Checking for a local Tor installation…</div>`;
 }
 
 function renderFetchBinary() {
   const isWin = state.platform === 'win32';
   app.innerHTML = `
+    ${stepper('fetchBinary')}
+    <p class="eyebrow">Setup</p>
     <h1>Tor isn't installed yet</h1>
     <p class="lead">TorNode needs the Tor daemon to run a relay. ${
       isWin
@@ -121,6 +139,8 @@ const NODE_TYPES = [
 
 function renderWizard() {
   app.innerHTML = `
+    ${stepper('wizard')}
+    <p class="eyebrow">Step 1</p>
     <h1>Choose your node type</h1>
     <p class="lead">You can change this later by re-running setup. All three help the Tor network; they differ in operator exposure.</p>
     <div class="options">
@@ -170,9 +190,10 @@ function renderWizard() {
                typically implicate you personally, but you should be prepared to respond to them, and check
                your local laws before proceeding. The Tor Project's exit-relay legal FAQ is worth reading first.
              </div>
-             <label style="margin-top:10px;"><input type="checkbox" id="exitConfirm" ${
-               state.exitConfirmed ? 'checked' : ''
-             } style="width:auto;display:inline-block;vertical-align:middle;margin-right:6px;" />I understand the risks of running an exit relay and want to proceed.</label>`
+             <label class="check-row" style="text-transform:none;font-weight:400;">
+               <input type="checkbox" id="exitConfirm" ${state.exitConfirmed ? 'checked' : ''} />
+               I understand the risks of running an exit relay and want to proceed.
+             </label>`
           : ''
       }
     </div>
@@ -212,15 +233,18 @@ function renderWizard() {
 
 function renderReview() {
   app.innerHTML = `
-    <h1>Review</h1>
+    ${stepper('review')}
+    <p class="eyebrow">Step 2</p>
+    <h1>Review your setup</h1>
+    <p class="lead">This becomes your <code>torrc</code>. Nothing starts until you confirm.</p>
     <div class="card">
       <div class="kv">
-        <div class="k">Node type</div><div>${state.nodeType}</div>
-        <div class="k">Nickname</div><div>${state.nickname}</div>
-        <div class="k">OR Port</div><div>${state.orPort}</div>
-        <div class="k">Contact</div><div>${state.contactEmail || '(none)'}</div>
-        <div class="k">Bandwidth</div><div>${state.bandwidthRateKB} KB/s sustained / ${state.bandwidthBurstKB} KB/s burst</div>
-        ${state.nodeType === 'exit' ? `<div class="k">Exit policy</div><div>${(state.exitPolicy || 'accept 80/443 only').replace(/\n/g, ', ')}</div>` : ''}
+        <div class="k">Node type</div><div class="v">${state.nodeType}</div>
+        <div class="k">Nickname</div><div class="v">${state.nickname}</div>
+        <div class="k">OR Port</div><div class="v">${state.orPort}</div>
+        <div class="k">Contact</div><div class="v">${state.contactEmail || '—'}</div>
+        <div class="k">Bandwidth</div><div class="v">${state.bandwidthRateKB} KB/s sustained · ${state.bandwidthBurstKB} KB/s burst</div>
+        ${state.nodeType === 'exit' ? `<div class="k">Exit policy</div><div class="v">${(state.exitPolicy || 'accept 80/443 only').replace(/\n/g, ', ')}</div>` : ''}
       </div>
     </div>
     <div class="actions">
@@ -251,14 +275,23 @@ function renderReview() {
 
 function renderDashboard() {
   app.innerHTML = `
+    ${stepper('dashboard')}
+    <p class="eyebrow">${state.running ? 'Live' : 'Idle'}</p>
     <h1>Relay ${state.running ? 'running' : 'stopped'}</h1>
-    <p class="lead">Nickname <b>${state.nickname}</b> — ${state.nodeType} — port ${state.orPort}</p>
+    <p class="lead"><b>${state.nickname}</b> · ${state.nodeType} · port ${state.orPort}</p>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${state.nodeType}</div><div class="l">Node type</div></div>
+      <div class="stat"><div class="n">${state.orPort}</div><div class="l">OR Port</div></div>
+      <div class="stat"><div class="n">${state.bandwidthRateKB}</div><div class="l">KB/s cap</div></div>
+    </div>
+
     <div class="card">
-      <div class="actions" style="justify-content:flex-start;">
+      <div class="actions" style="justify-content:flex-start;margin-top:0;">
         <button class="${state.running ? 'danger' : 'primary'}" id="toggleBtn">${state.running ? 'Stop relay' : 'Start relay'}</button>
         <button id="reconfigBtn">Change configuration</button>
       </div>
-      <label style="margin-top:16px;">Log output</label>
+      <label style="margin-top:20px;">Log output</label>
       <div class="log" id="logBox">${state.logLines.join('')}</div>
     </div>
   `;
