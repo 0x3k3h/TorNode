@@ -259,6 +259,15 @@ input[type=text]:focus, input[type=number]:focus, textarea:focus {
   outline: none;
   border-color: var(--white);
 }
+input[aria-invalid="true"] {
+  border-color: var(--danger-border);
+}
+.field-error {
+  color: #f0a0a0;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 6px;
+}
 input::placeholder, textarea::placeholder { color: var(--text-faint); }
 textarea { min-height: 76px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
 
