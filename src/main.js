@@ -5,6 +5,7 @@ const torBinary = require('./torBinary');
 const torProcess = require('./torProcess');
 const torControl = require('./torControl');
 const statsStore = require('./statsStore');
+const lastConfigStore = require('./lastConfigStore');
 const { buildTorrc } = require('./torrc');
 
 let mainWindow;
@@ -64,7 +65,11 @@ ipcMain.handle('tor:generateConfig', async (_e, opts) => {
   return { torrcPath: torBinary.TORRC_PATH, torrc };
 });
 
-ipcMain.handle('tor:start', async () => {
+ipcMain.handle('tor:lastConfig', async () => {
+  return lastConfigStore.load(torBinary.DATA_DIR);
+});
+
+ipcMain.handle('tor:start', async (_e, opts) => {
   if (!currentTorPath) currentTorPath = torBinary.systemTorPath();
   if (!currentTorPath) throw new Error('Tor binary not found');
   if (!fs.existsSync(torBinary.TORRC_PATH)) throw new Error('No torrc generated yet');
@@ -72,6 +77,12 @@ ipcMain.handle('tor:start', async () => {
     if (mainWindow) mainWindow.webContents.send('tor:log', line);
   });
   torProcess.start(currentTorPath, torBinary.TORRC_PATH);
+  // Give Tor a moment to reject an invalid configuration before remembering it.
+  // A later Tor runtime failure should not erase the last known-good form values.
+  if (opts) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    if (torProcess.isRunning()) lastConfigStore.save(torBinary.DATA_DIR, opts);
+  }
   return { started: true };
 });
 
