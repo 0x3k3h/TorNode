@@ -17,6 +17,7 @@ const state = {
   fetchProgress: 0,
   logLines: [],
   traffic: null, // { live, sessionRead, sessionWritten, lifetimeRead, lifetimeWritten }
+  hasSavedConfig: false,
 };
 
 function setPill(text, cls) {
@@ -163,6 +164,7 @@ function renderWizard() {
     </div>
 
     <div class="card" id="detailsCard" style="display:${state.nodeType ? 'block' : 'none'}">
+      ${state.hasSavedConfig ? '<div class="notice">Loaded your last successfully started relay configuration. You can edit it before continuing.</div>' : ''}
       <label>Nickname (public, alphanumeric)</label>
       <input type="text" id="nickname" value="${state.nickname}" placeholder="MyRelay01" />
 
@@ -274,7 +276,15 @@ function renderReview() {
       bandwidthBurstKB: state.bandwidthBurstKB,
       exitPolicy: state.exitPolicy,
     });
-    await window.torAPI.start();
+    await window.torAPI.start({
+      nodeType: state.nodeType,
+      nickname: state.nickname,
+      orPort: state.orPort,
+      contactEmail: state.contactEmail,
+      bandwidthRateKB: state.bandwidthRateKB,
+      bandwidthBurstKB: state.bandwidthBurstKB,
+      exitPolicy: state.exitPolicy,
+    });
     state.running = true;
     state.step = 'dashboard';
     render();
@@ -367,6 +377,19 @@ window.torAPI.onFetchProgress((p) => {
 });
 
 async function init() {
+  const savedConfig = await window.torAPI.lastConfig();
+  if (savedConfig) {
+    Object.assign(state, {
+      nodeType: savedConfig.nodeType || null,
+      nickname: savedConfig.nickname || '',
+      orPort: savedConfig.orPort || 9001,
+      contactEmail: savedConfig.contactEmail || '',
+      bandwidthRateKB: savedConfig.bandwidthRateKB || 1024,
+      bandwidthBurstKB: savedConfig.bandwidthBurstKB || 2048,
+      exitPolicy: savedConfig.exitPolicy || '',
+      hasSavedConfig: true,
+    });
+  }
   const { platform } = await window.torAPI.platform();
   state.platform = platform;
   const res = await window.torAPI.checkAvailable();
