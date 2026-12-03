@@ -165,6 +165,7 @@ function renderWizard() {
     <div class="card" id="detailsCard" style="display:${state.nodeType ? 'block' : 'none'}">
       <label>Nickname (public, alphanumeric)</label>
       <input type="text" id="nickname" value="${state.nickname}" placeholder="MyRelay01" />
+      <div id="nicknameError" class="field-error" role="alert" hidden></div>
 
       <div class="row">
         <div>
@@ -219,7 +220,17 @@ function renderWizard() {
   });
 
   if (state.nodeType) {
-    document.getElementById('nickname').oninput = (e) => (state.nickname = e.target.value);
+    const nicknameInput = document.getElementById('nickname');
+    const nicknameError = document.getElementById('nicknameError');
+    const clearNicknameError = () => {
+      nicknameError.hidden = true;
+      nicknameError.textContent = '';
+      nicknameInput.removeAttribute('aria-invalid');
+    };
+    nicknameInput.oninput = (e) => {
+      state.nickname = e.target.value;
+      if (state.nickname.trim()) clearNicknameError();
+    };
     document.getElementById('orPort').oninput = (e) => (state.orPort = Number(e.target.value));
     document.getElementById('contactEmail').oninput = (e) => (state.contactEmail = e.target.value);
     document.getElementById('rateKB').oninput = (e) => (state.bandwidthRateKB = Number(e.target.value));
@@ -229,7 +240,13 @@ function renderWizard() {
       document.getElementById('exitConfirm').onchange = (e) => (state.exitConfirmed = e.target.checked);
     }
     document.getElementById('nextBtn').onclick = () => {
-      if (!state.nickname.trim()) return alert('Please choose a nickname.');
+      if (!state.nickname.trim()) {
+        nicknameError.textContent = 'Please choose a nickname.';
+        nicknameError.hidden = false;
+        nicknameInput.setAttribute('aria-invalid', 'true');
+        nicknameInput.focus();
+        return;
+      }
       if (state.nodeType === 'exit' && !state.exitConfirmed) {
         return alert('Please confirm you understand the exit-relay risks before continuing.');
       }
