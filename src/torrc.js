@@ -2,12 +2,41 @@
 // and conservative by default (exit relay requires an extra confirmation upstream).
 const path = require('path');
 
+const FAMILY_ID_RE = /^[A-Za-z0-9+/]{43}=?$/;
+const FINGERPRINT_RE = /^\$?[A-Fa-f0-9]{40}$/;
+
+function validateFamilyConfig({ familyId, myFamily } = {}) {
+  const errors = [];
+  const familyIds = String(familyId || '')
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const fingerprints = String(myFamily || '')
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const id of familyIds) {
+    if (!FAMILY_ID_RE.test(id)) {
+      errors.push(`Invalid FamilyId: "${id}". Expected a 43-character base64 value.`);
+    }
+  }
+  for (const fingerprint of fingerprints) {
+    if (!FINGERPRINT_RE.test(fingerprint)) {
+      errors.push(`Invalid MyFamily fingerprint: "${fingerprint}". Expected 40 hexadecimal characters, optionally prefixed with $.`);
+    }
+  }
+  return errors;
+}
+
 function buildTorrc(opts, dataDir, logPath) {
   const {
     nodeType, // 'bridge' | 'middle' | 'exit'
     nickname,
     orPort,
     contactEmail,
+    familyId,
+    myFamily,
     bandwidthRateKB, // sustained rate, KBytes/s
     bandwidthBurstKB,
     exitPolicy, // only used for nodeType === 'exit'
@@ -26,6 +55,13 @@ function buildTorrc(opts, dataDir, logPath) {
   lines.push(`CookieAuthentication 1`);
   lines.push(`Nickname ${nickname}`);
   if (contactEmail) lines.push(`ContactInfo ${contactEmail}`);
+  if (familyId && familyId.trim()) {
+    for (const id of familyId.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)) {
+      lines.push(`FamilyId ${id}`);
+    }
+  }
+  // Keep the legacy declaration available during the client migration period.
+  if (myFamily && myFamily.trim()) lines.push(`MyFamily ${myFamily.trim()}`);
   lines.push(`BandwidthRate ${bandwidthRateKB} KBytes`);
   lines.push(`BandwidthBurst ${bandwidthBurstKB} KBytes`);
 
@@ -52,4 +88,4 @@ function buildTorrc(opts, dataDir, logPath) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { buildTorrc };
+module.exports = { buildTorrc, validateFamilyConfig };
