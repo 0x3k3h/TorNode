@@ -221,7 +221,7 @@ function renderWizard() {
       </div>
       <div id="familyKeyStatus" class="hint">${state.familyKeyReady ? 'Family key installed.' : 'No family key installed.'}</div>
       <label>Legacy MyFamily fingerprints (optional)</label>
-      <input type="text" id="myFamily" value="${state.myFamily}" placeholder="Only needed for older Tor clients" />
+      <input type="text" id="myFamily" value="${state.myFamily}" placeholder="Only needed for older versions (before 0.4.9.2-alpha) of Tor clients" />
       <div class="hint">Optional compatibility with clients that do not understand Happy Family certificates.</div>
       <div id="familyConfigError" class="field-error" role="alert" hidden></div>
 

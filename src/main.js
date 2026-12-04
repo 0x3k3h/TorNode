@@ -83,7 +83,6 @@ ipcMain.handle('tor:lastConfig', async () => {
   return lastConfigStore.load(torBinary.DATA_DIR);
 });
 
-ipcMain.handle('tor:start', async (_e, opts) => {
 ipcMain.handle('tor:generateFamilyKey', async () => {
   if (!currentTorPath) currentTorPath = torBinary.systemTorPath();
   if (!currentTorPath) throw new Error('Tor binary not found');
@@ -188,4 +187,4 @@ ipcMain.handle('tor:locateManually', async () => {
   } catch (e) {
     return { path: null, error: 'That file did not run as tor: ' + String(e.message || e) };
   }
-});})
+});
