@@ -1,12 +1,13 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 const torBinary = require('./torBinary');
 const torProcess = require('./torProcess');
 const torControl = require('./torControl');
 const statsStore = require('./statsStore');
 const lastConfigStore = require('./lastConfigStore');
-const { buildTorrc } = require('./torrc');
+const { buildTorrc, validateFamilyConfig } = require('./torrc');
 
 let mainWindow;
 let currentTorPath = null;
@@ -60,13 +61,62 @@ ipcMain.handle('tor:fetchWindowsBinary', async (event) => {
 });
 
 ipcMain.handle('tor:generateConfig', async (_e, opts) => {
+  const validationErrors = validateFamilyConfig(opts);
+  if (validationErrors.length) throw new Error(validationErrors.join('\n'));
   const torrc = buildTorrc(opts, torBinary.DATA_DIRECTORY, torBinary.LOG_PATH);
   fs.writeFileSync(torBinary.TORRC_PATH, torrc, 'utf8');
+  if (!currentTorPath) currentTorPath = torBinary.systemTorPath();
+  if (!currentTorPath) throw new Error('Tor binary not found; cannot verify configuration');
+  await new Promise((resolve, reject) => {
+    execFile(currentTorPath, ['-f', torBinary.TORRC_PATH, '--verify-config'], (err, stdout, stderr) => {
+      if (err) {
+        const output = String(stderr || stdout || err.message || err).trim();
+        return reject(new Error(`Tor rejected the configuration:\n${output}`));
+      }
+      resolve();
+    });
+  });
   return { torrcPath: torBinary.TORRC_PATH, torrc };
 });
 
 ipcMain.handle('tor:lastConfig', async () => {
   return lastConfigStore.load(torBinary.DATA_DIR);
+});
+
+ipcMain.handle('tor:start', async (_e, opts) => {
+ipcMain.handle('tor:generateFamilyKey', async () => {
+  if (!currentTorPath) currentTorPath = torBinary.systemTorPath();
+  if (!currentTorPath) throw new Error('Tor binary not found');
+  torBinary.ensureDirs();
+  const keyName = `tornode-family-${Date.now()}`;
+  const generatedPath = path.join(torBinary.DATA_DIRECTORY, `${keyName}.secret_family_key`);
+  const output = await new Promise((resolve, reject) => {
+    execFile(currentTorPath, ['--keygen-family', keyName], { cwd: torBinary.DATA_DIRECTORY }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(String(stderr || err.message || err).trim()));
+      resolve(String(stdout));
+    });
+  });
+  if (!fs.existsSync(generatedPath)) throw new Error('Tor did not create a family key.');
+  fs.renameSync(generatedPath, path.join(torBinary.KEY_DIRECTORY, path.basename(generatedPath)));
+  const match = output.match(/FamilyId\s+([^\s]+)/i);
+  if (!match) throw new Error('Tor generated a family key but did not return its FamilyId.');
+  return { familyId: match[1] };
+});
+
+ipcMain.handle('tor:importFamilyKey', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select your Tor family key',
+    properties: ['openFile'],
+    filters: [{ name: 'Tor family key', extensions: ['secret_family_key'] }],
+  });
+  if (res.canceled || !res.filePaths[0]) return { imported: false };
+  const source = res.filePaths[0];
+  if (!path.basename(source).endsWith('.secret_family_key')) {
+    throw new Error('The selected file is not a Tor family key');
+  }
+  torBinary.ensureDirs();
+  fs.copyFileSync(source, path.join(torBinary.KEY_DIRECTORY, path.basename(source)));
+  return { imported: true };
 });
 
 ipcMain.handle('tor:start', async (_e, opts) => {
@@ -138,4 +188,4 @@ ipcMain.handle('tor:locateManually', async () => {
   } catch (e) {
     return { path: null, error: 'That file did not run as tor: ' + String(e.message || e) };
   }
-});
+});})

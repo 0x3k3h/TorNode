@@ -7,6 +7,9 @@ const state = {
   nickname: '',
   orPort: 9001,
   contactEmail: '',
+  familyId: '',
+  familyKeyReady: false,
+  myFamily: '',
   bandwidthRateKB: 1024,
   bandwidthBurstKB: 2048,
   exitPolicy: '',
@@ -30,6 +33,35 @@ function formatBytes(n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
   return (n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+}
+
+function validateFamilyConfigInput() {
+  const errors = [];
+  const familyIds = state.familyId.split(/[\s,]+/).filter(Boolean);
+  const fingerprints = state.myFamily.split(/[\s,]+/).filter(Boolean);
+  const familyIdPattern = /^[A-Za-z0-9+/]{43}=?$/;
+  const fingerprintPattern = /^\$?[A-Fa-f0-9]{40}$/;
+  if (familyIds.some((id) => !familyIdPattern.test(id))) {
+    errors.push('FamilyId must be a 43-character base64 value.');
+  }
+  if (fingerprints.some((fingerprint) => !fingerprintPattern.test(fingerprint))) {
+    errors.push('MyFamily fingerprints must be 40 hexadecimal characters, optionally prefixed with $.');
+  }
+  return errors;
+}
+
+function currentConfigOptions() {
+  return {
+    nodeType: state.nodeType,
+    nickname: state.nickname,
+    orPort: state.orPort,
+    contactEmail: state.contactEmail,
+    familyId: state.familyId,
+    myFamily: state.myFamily,
+    bandwidthRateKB: state.bandwidthRateKB,
+    bandwidthBurstKB: state.bandwidthBurstKB,
+    exitPolicy: state.exitPolicy,
+  };
 }
 
 const STEPS = ['fetchBinary', 'wizard', 'review', 'dashboard'];
@@ -180,6 +212,19 @@ function renderWizard() {
         </div>
       </div>
 
+      <label>Happy Family (optional)</label>
+      <input type="text" id="familyId" value="${state.familyId}" placeholder="FamilyId from Tor" />
+      <div class="hint">Use the same FamilyId and secret family key on every relay you operate.</div>
+      <div class="actions inline-actions">
+        <button id="generateFamilyKeyBtn" type="button">Generate new family key</button>
+        <button id="importFamilyKeyBtn" type="button">Import existing family key</button>
+      </div>
+      <div id="familyKeyStatus" class="hint">${state.familyKeyReady ? 'Family key installed.' : 'No family key installed.'}</div>
+      <label>Legacy MyFamily fingerprints (optional)</label>
+      <input type="text" id="myFamily" value="${state.myFamily}" placeholder="Only needed for older Tor clients" />
+      <div class="hint">Optional compatibility with clients that do not understand Happy Family certificates.</div>
+      <div id="familyConfigError" class="field-error" role="alert" hidden></div>
+
       <div class="row">
         <div>
           <label>Bandwidth rate (KB/s sustained)</label>
@@ -235,6 +280,40 @@ function renderWizard() {
     };
     document.getElementById('orPort').oninput = (e) => (state.orPort = Number(e.target.value));
     document.getElementById('contactEmail').oninput = (e) => (state.contactEmail = e.target.value);
+    const familyConfigError = document.getElementById('familyConfigError');
+    const clearFamilyConfigError = () => {
+      familyConfigError.hidden = true;
+      familyConfigError.textContent = '';
+    };
+    document.getElementById('familyId').oninput = (e) => {
+      state.familyId = e.target.value;
+      clearFamilyConfigError();
+    };
+    document.getElementById('myFamily').oninput = (e) => {
+      state.myFamily = e.target.value;
+      clearFamilyConfigError();
+    };
+    document.getElementById('generateFamilyKeyBtn').onclick = async () => {
+      try {
+        const result = await window.torAPI.generateFamilyKey();
+        state.familyId = result.familyId;
+        state.familyKeyReady = true;
+        render();
+      } catch (e) {
+        alert('Could not generate family key: ' + e.message);
+      }
+    };
+    document.getElementById('importFamilyKeyBtn').onclick = async () => {
+      try {
+        const result = await window.torAPI.importFamilyKey();
+        if (result.imported) {
+          state.familyKeyReady = true;
+          render();
+        }
+      } catch (e) {
+        alert('Could not import family key: ' + e.message);
+      }
+    };
     document.getElementById('rateKB').oninput = (e) => (state.bandwidthRateKB = Number(e.target.value));
     document.getElementById('burstKB').oninput = (e) => (state.bandwidthBurstKB = Number(e.target.value));
     if (state.nodeType === 'exit') {
@@ -247,6 +326,12 @@ function renderWizard() {
         nicknameError.hidden = false;
         nicknameInput.setAttribute('aria-invalid', 'true');
         nicknameInput.focus();
+        return;
+      }
+      const familyErrors = validateFamilyConfigInput();
+      if (familyErrors.length) {
+        familyConfigError.textContent = familyErrors.join(' ');
+        familyConfigError.hidden = false;
         return;
       }
       if (state.nodeType === 'exit' && !state.exitConfirmed) {
@@ -270,6 +355,8 @@ function renderReview() {
         <div class="k">Nickname</div><div class="v">${state.nickname}</div>
         <div class="k">OR Port</div><div class="v">${state.orPort}</div>
         <div class="k">Contact</div><div class="v">${state.contactEmail || '—'}</div>
+        <div class="k">Family ID</div><div class="v">${state.familyId || '—'}</div>
+        <div class="k">Legacy family</div><div class="v">${state.myFamily || '—'}</div>
         <div class="k">Bandwidth</div><div class="v">${state.bandwidthRateKB} KB/s sustained · ${state.bandwidthBurstKB} KB/s burst</div>
         ${state.nodeType === 'exit' ? `<div class="k">Exit policy</div><div class="v">${(state.exitPolicy || 'accept 80/443 only').replace(/\n/g, ', ')}</div>` : ''}
       </div>
@@ -284,27 +371,15 @@ function renderReview() {
     render();
   };
   document.getElementById('launchBtn').onclick = async () => {
-    await window.torAPI.generateConfig({
-      nodeType: state.nodeType,
-      nickname: state.nickname,
-      orPort: state.orPort,
-      contactEmail: state.contactEmail,
-      bandwidthRateKB: state.bandwidthRateKB,
-      bandwidthBurstKB: state.bandwidthBurstKB,
-      exitPolicy: state.exitPolicy,
-    });
-    await window.torAPI.start({
-      nodeType: state.nodeType,
-      nickname: state.nickname,
-      orPort: state.orPort,
-      contactEmail: state.contactEmail,
-      bandwidthRateKB: state.bandwidthRateKB,
-      bandwidthBurstKB: state.bandwidthBurstKB,
-      exitPolicy: state.exitPolicy,
-    });
-    state.running = true;
-    state.step = 'dashboard';
-    render();
+    try {
+      await window.torAPI.generateConfig(currentConfigOptions());
+      await window.torAPI.start(currentConfigOptions());
+      state.running = true;
+      state.step = 'dashboard';
+      render();
+    } catch (e) {
+      alert(e.message || String(e));
+    }
   };
 }
 
@@ -401,6 +476,8 @@ async function init() {
       nickname: savedConfig.nickname || '',
       orPort: savedConfig.orPort || 9001,
       contactEmail: savedConfig.contactEmail || '',
+      familyId: savedConfig.familyId || '',
+      myFamily: savedConfig.myFamily || '',
       bandwidthRateKB: savedConfig.bandwidthRateKB || 1024,
       bandwidthBurstKB: savedConfig.bandwidthBurstKB || 2048,
       exitPolicy: savedConfig.exitPolicy || '',
