@@ -9,12 +9,13 @@ const { execFile } = require('child_process');
 const DATA_DIR = path.join(app.getPath('userData'), 'tor');
 const BIN_DIR = path.join(DATA_DIR, 'bin');
 const DATA_DIRECTORY = path.join(DATA_DIR, 'data');
+const KEY_DIRECTORY = path.join(DATA_DIRECTORY, 'keys');
 const TORRC_PATH = path.join(DATA_DIR, 'torrc');
 const LOG_PATH = path.join(DATA_DIR, 'notices.log');
 const STATS_PATH = path.join(DATA_DIR, 'stats.json');
 
 function ensureDirs() {
-  for (const d of [DATA_DIR, BIN_DIR, DATA_DIRECTORY]) {
+  for (const d of [DATA_DIR, BIN_DIR, DATA_DIRECTORY, KEY_DIRECTORY]) {
     if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
   }
 }
@@ -97,7 +98,7 @@ function isTorAvailable() {
 }
 
 const TOR_EXPERT_BUNDLE_WIN =
-  'https://www.torproject.org/dist/torbrowser/13.5.6/tor-expert-bundle-windows-x86_64-13.5.6.tar.gz';
+  'https://www.torproject.org/dist/torbrowser/16.0.3/tor-expert-bundle-windows-x86_64-16.0.3.tar.gz';
 
 function download(url, destFile, onProgress) {
   return new Promise((resolve, reject) => {
@@ -150,6 +151,7 @@ module.exports = {
   DATA_DIR,
   BIN_DIR,
   DATA_DIRECTORY,
+  KEY_DIRECTORY,
   TORRC_PATH,
   LOG_PATH,
   STATS_PATH,

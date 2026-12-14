@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('torAPI', {
   generateConfig: (opts) => ipcRenderer.invoke('tor:generateConfig', opts),
   lastConfig: () => ipcRenderer.invoke('tor:lastConfig'),
   start: (opts) => ipcRenderer.invoke('tor:start', opts),
+  generateFamilyKey: () => ipcRenderer.invoke('tor:generateFamilyKey'),
+  importFamilyKey: () => ipcRenderer.invoke('tor:importFamilyKey'),
   stop: () => ipcRenderer.invoke('tor:stop'),
   status: () => ipcRenderer.invoke('tor:status'),
   platform: () => ipcRenderer.invoke('tor:platform'),
